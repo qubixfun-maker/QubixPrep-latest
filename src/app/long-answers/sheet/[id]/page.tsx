@@ -1,7 +1,7 @@
 "use client"
 // One ready-made Long Answers chapter: just the questions and their answers, edge to edge, re-flowing to any screen width.
-// The page sits in an isolated frame (its own styles never touch the app, no scripts run). The chapter's logo, title, section bars and
-// outer boxes are hidden, sections with no questions are removed, and the app's reading style is added on top.
+// The page sits in an isolated frame (its own styles never touch the app, no scripts run). The chapter's logo, title and outer boxes are
+// hidden, the section bars become slim headings (Long Essays, Short Essays, Short Answers), sections with no questions are removed, and the app's reading style is added on top.
 // Taps are passed into the frame from here, so the page cannot be selected or copied.
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -30,6 +30,7 @@ figure.fl{max-width:48%}
 .qp-x{display:none!important}
 .qp-keep{display:block!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important;float:none!important;position:static!important}
 .qp-q{margin:0 0 12px!important;border-radius:16px!important;overflow:hidden}
+.qp-h{margin:20px 2px 10px!important;padding:0 0 6px!important;border-bottom:2px solid #e2e8f0!important;font-weight:800!important;font-size:1.05rem!important;line-height:1.3!important;color:#14213d!important}
 `
 
 const SECTION = /\b\d+\s+questions?\b/i
@@ -64,6 +65,14 @@ function prepare(raw: string): { html: string; empty: boolean } {
       const hide = (parent: Element) => Array.from(parent.children).forEach((c) => { if (!keep.has(c) && !c.classList.contains("qp-q")) c.classList.add("qp-x") })
       hide(d.body)
       keep.forEach(hide)
+      keep.forEach((p) => {
+        if (p.tagName !== "DETAILS") return
+        const t = sumText(p), m = t.match(/^(.*?\bmarks?)/i)
+        const h = d.createElement("div")
+        h.className = "qp-h"
+        h.textContent = (m ? m[1] : t).trim()
+        p.insertBefore(h, p.firstChild)
+      })
     }
     const link = d.createElement("link")
     link.rel = "stylesheet"
