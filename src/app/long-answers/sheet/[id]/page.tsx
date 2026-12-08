@@ -1,7 +1,8 @@
 "use client"
-// One ready-made Long Answers chapter, shown at the real screen width so the text reflows and stays easy to read on any screen.
-// The page sits in an isolated frame (its own styles never touch the app, no scripts run); the app's reading style is added on top.
-// Sections with no questions are removed. Taps are passed into the frame from here, so the page cannot be selected or copied.
+// One ready-made Long Answers chapter: just the questions and their answers, edge to edge, re-flowing to any screen width.
+// The page sits in an isolated frame (its own styles never touch the app, no scripts run). The chapter's logo, title, section bars and
+// outer boxes are hidden, sections with no questions are removed, and the app's reading style is added on top.
+// Taps are passed into the frame from here, so the page cannot be selected or copied.
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -10,35 +11,60 @@ import { useUser } from "@/firebase"
 
 // App reading style, added to the end of the chapter's own styles so it wins.
 const READER_CSS = `
-html{-webkit-text-size-adjust:100%}
-body{margin:0!important;padding:14px 12px 28px!important;max-width:none!important;width:auto!important;min-width:0!important;background:#fff!important;color:#1b2338;font-size:16px;line-height:1.65}
+html{-webkit-text-size-adjust:100%;background:#fff!important}
+body{margin:0!important;padding:6px 8px 24px!important;max-width:none!important;width:auto!important;min-width:0!important;background:#fff!important;color:#1b2338;font-size:16px;line-height:1.6}
 body,body *{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
 *,*::before,*::after{box-sizing:border-box}
 img,svg,video,canvas{max-width:100%!important;height:auto}
-h1,h2,h3,h4{line-height:1.25;overflow-wrap:anywhere}
-h1{font-size:clamp(1.35rem,5.2vw,1.9rem)!important}
-p,li,td,th,summary,span,div{overflow-wrap:anywhere}
+h1,h2,h3,h4{line-height:1.25;overflow-wrap:break-word}
+p,li,td,th,summary,span,div{overflow-wrap:break-word}
 table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
-td,th{padding:8px 10px;vertical-align:top}
+td,th{padding:8px 10px;vertical-align:top;word-break:normal;overflow-wrap:break-word}
+td:first-child,th:first-child{min-width:5.5em}
 pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
-details{margin:12px 0!important;border-radius:16px!important;overflow:hidden}
 summary{cursor:pointer;list-style:none;line-height:1.35}
 summary::-webkit-details-marker{display:none}
 figure.fl img{max-width:100%!important;width:100%!important}
 figure.fl{max-width:48%}
 @media (max-width:520px){figure.fl{max-width:100%;float:none!important}}
+.qp-x{display:none!important}
+.qp-keep{display:block!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important;float:none!important;position:static!important}
+.qp-q{margin:0 0 12px!important;border-radius:16px!important;overflow:hidden}
 `
 
-// Drops every top-level section that holds no questions (for example "Long Essays · 10 marks · 0 questions"), then adds the reader style.
+const SECTION = /\b\d+\s+questions?\b/i
+const EMPTY = /(^|[^\d.])0\s+questions?\b/i
+const sumText = (det: Element) => (Array.from(det.children).find((c) => c.tagName === "SUMMARY")?.textContent || "").replace(/\s+/g, " ")
+
+// Removes sections with no questions, hides everything except the questions (and the boxes that hold them), then adds the reader style.
 function prepare(raw: string): { html: string; empty: boolean } {
   try {
     const d = new DOMParser().parseFromString(raw, "text/html")
-    let kept = 0, removed = 0
+    let removed = 0
     Array.from(d.querySelectorAll("details")).forEach((det) => {
       if (det.parentElement?.closest("details")) return
-      const head = (det.querySelector("summary")?.textContent || "").replace(/\s+/g, " ")
-      if (/(^|[^\d.])0\s+questions?\b/i.test(head)) { det.remove(); removed++ } else kept++
+      if (EMPTY.test(sumText(det))) { det.remove(); removed++ }
     })
+    const isSec = (det: Element) => SECTION.test(sumText(det))
+    const qs = Array.from(d.querySelectorAll("details")).filter((det) => {
+      const up = det.parentElement?.closest("details")
+      return !isSec(det) && (!up || isSec(up))
+    })
+    if (qs.length) {
+      const keep = new Set<Element>()
+      qs.forEach((q) => {
+        q.classList.add("qp-q")
+        let p = q.parentElement
+        while (p && p !== d.body) { keep.add(p); p = p.parentElement }
+      })
+      keep.forEach((p) => {
+        p.classList.add("qp-keep")
+        if (p.tagName === "DETAILS") p.setAttribute("open", "")
+      })
+      const hide = (parent: Element) => Array.from(parent.children).forEach((c) => { if (!keep.has(c) && !c.classList.contains("qp-q")) c.classList.add("qp-x") })
+      hide(d.body)
+      keep.forEach(hide)
+    }
     const link = d.createElement("link")
     link.rel = "stylesheet"
     link.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
@@ -48,7 +74,7 @@ function prepare(raw: string): { html: string; empty: boolean } {
     const style = d.createElement("style")
     style.textContent = READER_CSS
     d.head.appendChild(meta); d.head.appendChild(link); d.head.appendChild(style)
-    return { html: "<!doctype html>" + d.documentElement.outerHTML, empty: removed > 0 && kept === 0 }
+    return { html: "<!doctype html>" + d.documentElement.outerHTML, empty: removed > 0 && qs.length === 0 }
   } catch {
     return { html: raw.replace("</head>", `<style>${READER_CSS}</style></head>`), empty: false }
   }
@@ -120,12 +146,12 @@ export default function LongAnswerSheetViewer() {
   const wm = info.email ? `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='420' height='240'><text x='20' y='140' transform='rotate(-24 210 120)' font-family='sans-serif' font-size='17' fill='rgba(12,27,50,0.07)'>${info.email.replace(/[<>&'"]/g, "")}</text></svg>`)}")` : undefined
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-3 pb-10 pt-4 md:px-6">
-      <Link href={back} className="mb-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-primary hover:underline"><ChevronLeft className="h-3 w-3" /> {info.subjectName || "Chapters"}</Link>
+    <div className="mx-auto w-full max-w-[960px] bg-white pb-10">
+      <Link href={back} className="inline-flex items-center gap-1 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-widest text-primary hover:underline"><ChevronLeft className="h-3 w-3" /> {info.subjectName || "Chapters"}</Link>
       {page.empty ? (
-        <div className="rounded-2xl border bg-card py-16 text-center text-sm text-muted-foreground">No questions in this chapter yet.</div>
+        <div className="py-16 text-center text-sm text-muted-foreground">No questions in this chapter yet.</div>
       ) : (
-        <div ref={wrap} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+        <div ref={wrap}>
           <div style={{ position: "relative" }}>
             <iframe
               ref={frame}
