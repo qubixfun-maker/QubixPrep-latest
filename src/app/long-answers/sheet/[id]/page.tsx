@@ -8,6 +8,7 @@ import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, Loader2 } from "lucide-react"
 import { useUser } from "@/firebase"
+import { ZoomReader } from "@/components/notes/zoom-reader"
 
 // App reading style, added to the end of the chapter's own styles so it wins.
 const READER_CSS = `
@@ -98,6 +99,8 @@ export default function LongAnswerSheetViewer() {
   const [h, setH] = useState(800)
   const frame = useRef<HTMLIFrameElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [pw, setPw] = useState(0) // page width = the width available on this screen; pinch zoom works on top of it
 
   useEffect(() => {
     if (!user || !id) return
@@ -124,6 +127,18 @@ export default function LongAnswerSheetViewer() {
     if (d?.documentElement) setH(Math.max(300, Math.ceil(d.documentElement.scrollHeight)))
   }, [])
 
+  // follow the width available on screen (rotation, window resize); small changes are ignored
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const f = () => { const w = Math.round(el.clientWidth); if (w > 0) setPw((p) => (Math.abs(p - w) > 24 ? w : p)) }
+    f()
+    if (typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(f)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [page])
+
   // the page re-flows when the screen width changes, so measure again
   useEffect(() => {
     const el = wrap.current
@@ -131,14 +146,16 @@ export default function LongAnswerSheetViewer() {
     const ro = new ResizeObserver(() => { measure(); setTimeout(measure, 150) })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [measure, page])
+  }, [measure, page, pw])
 
   // a tap on the page: find what is under the finger inside the frame and open / close that question
   const tap = (e: React.MouseEvent) => {
     const f = frame.current, d = f?.contentDocument
     if (!f || !d) return
     const r = f.getBoundingClientRect()
-    const el = d.elementFromPoint(e.clientX - r.left, e.clientY - r.top) as HTMLElement | null
+    if (!r.width) return
+    const k = f.offsetWidth / r.width // the page may be zoomed, so map the tap back to the page
+    const el = d.elementFromPoint((e.clientX - r.left) * k, (e.clientY - r.top) * k) as HTMLElement | null
     const det = el?.closest("summary")?.parentElement as HTMLDetailsElement | null
     if (det && det.tagName === "DETAILS") { det.open = !det.open; setTimeout(measure, 0); setTimeout(measure, 300) }
   }
@@ -155,11 +172,12 @@ export default function LongAnswerSheetViewer() {
   const wm = info.email ? `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='420' height='240'><text x='20' y='140' transform='rotate(-24 210 120)' font-family='sans-serif' font-size='17' fill='rgba(12,27,50,0.07)'>${info.email.replace(/[<>&'"]/g, "")}</text></svg>`)}")` : undefined
 
   return (
-    <div className="mx-auto w-full max-w-[960px] bg-white pb-10">
+    <div ref={box} className="mx-auto w-full max-w-[960px] bg-white pb-10">
       <Link href={back} className="inline-flex items-center gap-1 px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-widest text-primary hover:underline"><ChevronLeft className="h-3 w-3" /> {info.subjectName || "Chapters"}</Link>
       {page.empty ? (
         <div className="py-16 text-center text-sm text-muted-foreground">No questions in this chapter yet.</div>
-      ) : (
+      ) : pw > 0 && (
+        <ZoomReader key={pw} plain pageWidth={pw}>
         <div ref={wrap}>
           <div style={{ position: "relative" }}>
             <iframe
@@ -180,6 +198,7 @@ export default function LongAnswerSheetViewer() {
             <div aria-hidden onClick={tap} style={{ position: "absolute", inset: 0, cursor: "pointer", backgroundImage: wm }} />
           </div>
         </div>
+        </ZoomReader>
       )}
     </div>
   )

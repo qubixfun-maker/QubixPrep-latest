@@ -17,7 +17,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement {
   return (document.scrollingElement || document.documentElement) as HTMLElement
 }
 
-export function ZoomReader({ children, badge, pageWidth = PAGE_W }: { children: ReactNode; badge?: ReactNode; pageWidth?: number }) {
+export function ZoomReader({ children, badge, pageWidth = PAGE_W, plain = false }: { children: ReactNode; badge?: ReactNode; pageWidth?: number; plain?: boolean }) {
   const PW = pageWidth
   const wrapRef = useRef<HTMLDivElement>(null)   // horizontal pan container (width = screen)
   const sizerRef = useRef<HTMLDivElement>(null)  // takes the scaled size so scrolling works
@@ -86,11 +86,11 @@ export function ZoomReader({ children, badge, pageWidth = PAGE_W }: { children: 
   }, [])
 
   return (
-    <div className="w-full bg-slate-200 py-2">
+    <div className={plain ? "w-full" : "w-full bg-slate-200 py-2"}>
       {badge && <div className="qp-no-print mb-2 flex justify-center">{badge}</div>}
       <div ref={wrapRef} className="w-full overflow-x-auto overflow-y-hidden" style={{ touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }}>
         <div ref={sizerRef} style={{ margin: "0 auto" }}>
-          <div ref={pageRef} style={{ width: PW, transformOrigin: "top left", background: "#fff", boxShadow: "0 1px 6px rgba(0,0,0,.18)" }}>{children}</div>
+          <div ref={pageRef} style={{ width: PW, transformOrigin: "top left", background: "#fff", boxShadow: plain ? "none" : "0 1px 6px rgba(0,0,0,.18)" }}>{children}</div>
         </div>
       </div>
     </div>
