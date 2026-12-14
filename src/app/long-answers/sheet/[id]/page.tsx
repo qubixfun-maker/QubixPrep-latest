@@ -12,26 +12,53 @@ import { ZoomReader } from "@/components/notes/zoom-reader"
 
 // App reading style, added to the end of the chapter's own styles so it wins.
 const READER_CSS = `
+/* notes style */
 html{-webkit-text-size-adjust:100%;background:#fff!important}
-body{margin:0!important;padding:6px 8px 24px!important;max-width:none!important;width:auto!important;min-width:0!important;background:#fff!important;color:#1b2338;font-size:16px;line-height:1.6}
-body,body *{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+body{margin:0!important;padding:6px 10px 28px!important;max-width:none!important;width:auto!important;min-width:0!important;background:#fff!important;color:#1a237e!important;font-size:17px;line-height:1.55}
+body,body *{font-family:'Patrick Hand','Segoe Print','Comic Sans MS',cursive!important;letter-spacing:.01em}
 *,*::before,*::after{box-sizing:border-box}
 img,svg,video,canvas{max-width:100%!important;height:auto}
-h1,h2,h3,h4{line-height:1.25;overflow-wrap:break-word}
 p,li,td,th,summary,span,div{overflow-wrap:break-word}
-table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
-td,th{padding:8px 10px;vertical-align:top;word-break:normal;overflow-wrap:break-word}
+b,strong{font-weight:400!important;color:#111!important;text-shadow:0 0 0 #111,.35px 0 0 #111}
+p{margin:.45rem 0}
+ul,ol{padding-left:1.15rem!important;margin:.4rem 0 .8rem!important}
+li{margin:.4rem 0!important;line-height:1.55}
+li::marker{color:#7986cb}
+h3,h4{display:block!important;width:auto!important;background:none!important;border:0!important;padding:0!important;margin:14px 0 4px!important;color:#1a237e!important;font-style:italic;font-weight:400!important;font-size:1.12em!important;line-height:1.3;text-decoration:underline!important;text-decoration-color:#1a237e!important}
+table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:12px 0!important;font-size:.95rem!important;line-height:1.4}
+th,td{border:1.5px solid #1a237e!important;padding:6px 8px!important;vertical-align:top;color:#1a237e;word-break:normal;overflow-wrap:break-word}
+th{background:#eceff1!important;color:#000!important;font-weight:400!important}
+tr:nth-child(even) td{background:#fff!important}
+.kv td:first-child{background:#fff!important;width:auto!important}
 td:first-child,th:first-child{min-width:5.5em}
 pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
 summary{cursor:pointer;list-style:none;line-height:1.35}
 summary::-webkit-details-marker{display:none}
-figure.fl img{max-width:100%!important;width:100%!important}
+figure img,figure.wide img,figure.fl img{border:1.5px solid #1a237e!important;border-radius:0!important;padding:0!important;background:#fff}
+figcaption{font-size:.85rem!important;color:#666!important;text-align:center;line-height:1.3}
+figure.fl img{width:100%!important}
 figure.fl{max-width:48%}
 @media (max-width:520px){figure.fl{max-width:100%;float:none!important}}
+.def,.mn,.mem,.clin,.xt,.tri{background:none!important;border:0!important;border-left:4px solid #999!important;border-radius:0!important;color:#1a237e!important;padding:4px 10px!important;margin:10px 0!important;font-size:1em!important}
+.def b.t,.mn b.t,.mem b.t,.clin b.t,.xt b.t,.tri>b.t,b.t{color:#555!important;font-size:1.05em!important;text-decoration:none!important;text-shadow:none!important}
+.bx{background:#fff!important;border:1.5px solid #1a237e!important;color:#1a237e!important;border-radius:6px!important}
+.bx.root{color:#000!important;text-decoration:underline}
+.arrow{color:#1a237e!important}
 .qp-x{display:none!important}
 .qp-keep{display:block!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important;float:none!important;position:static!important}
-.qp-q{margin:0 0 12px!important;border-radius:16px!important;overflow:hidden}
-.qp-h{margin:20px 2px 10px!important;padding:0 0 6px!important;border-bottom:2px solid #e2e8f0!important;font-weight:800!important;font-size:1.05rem!important;line-height:1.3!important;color:#14213d!important}
+.qp-t{margin:6px 0 10px!important;padding:0 0 4px!important;border-bottom:2px solid #1a237e!important;text-align:center;font-family:'Caveat',cursive!important;font-weight:600!important;font-size:2rem!important;line-height:1.2!important;color:#000!important}
+.qp-h{margin:26px 2px 8px!important;padding:0 0 2px!important;border-bottom:2px solid #1a237e!important;font-family:'Caveat',cursive!important;font-weight:600!important;font-size:1.65rem!important;line-height:1.2!important;color:#1a237e!important}
+.qp-q{margin:0 0 4px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;overflow:visible!important}
+summary.qh{display:flex!important;align-items:flex-start!important;gap:8px;background:none!important;border:0!important;border-left:4px solid #1a237e!important;border-radius:0!important;padding:6px 10px!important;margin:16px 0 6px!important}
+details.q[open]>summary.qh{background:none!important;border-bottom:0!important}
+details.q:not([open])>summary.qh:hover{background:#f3f5ff!important}
+.qn{background:none!important;color:#000!important;padding:0!important;border-radius:0!important;font-size:1.12rem!important}
+.qn::after{content:"."}
+.qt{color:#000!important;font-size:1.15rem!important;line-height:1.35!important;font-weight:400!important}
+.mk,.rp{background:none!important;border:0!important;border-bottom:1.5px solid #1a237e!important;border-radius:0!important;color:#1a237e!important;padding:0 2px!important;font-size:.85rem!important}
+.rp{border-bottom-style:dashed!important;color:#666!important}
+.qh .chev{border-color:#1a237e!important}
+.qb{padding:2px 4px 8px!important;font-size:1.02rem!important;line-height:1.6!important;background:none!important}
 `
 
 const SECTION = /\b\d+\s+questions?\b/i
@@ -74,10 +101,12 @@ function prepare(raw: string): { html: string; empty: boolean } {
         h.textContent = (m ? m[1] : t).trim()
         p.insertBefore(h, p.firstChild)
       })
+      const ct = (d.querySelector(".title h1")?.textContent || "").replace(/\s+/g, " ").trim()
+      if (ct) { const th = d.createElement("div"); th.className = "qp-t"; th.textContent = ct; d.body.insertBefore(th, d.body.firstChild) }
     }
     const link = d.createElement("link")
     link.rel = "stylesheet"
-    link.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    link.href = "https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@600&display=swap"
     const meta = d.createElement("meta")
     meta.name = "viewport"
     meta.content = "width=device-width, initial-scale=1"
