@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { doc } from "firebase/firestore"
+import JSZip from "jszip"
 import { useUser, useDoc, useFirestore } from "@/firebase"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
@@ -48,7 +49,18 @@ export default function AdminTop100DocsPage() {
   }
 
   const upload = async (files: File[]) => {
-    const list = files.filter((f) => /\.html?$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))
+    const all: File[] = []
+    for (const f of files) {
+      if (!/\.zip$/i.test(f.name)) { all.push(f); continue }
+      try {
+        const z = await JSZip.loadAsync(f)
+        for (const e of Object.values(z.files)) {
+          if (e.dir || /(^|\/)__MACOSX\//.test(e.name) || !/\.html?$/i.test(e.name)) continue
+          all.push(new File([await e.async("blob")], e.name.split("/").pop() || e.name, { type: "text/html" }))
+        }
+      } catch { toast({ title: "Could not open that zip file", variant: "destructive" }); return }
+    }
+    const list = all.filter((f) => /\.html?$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))
     if (!list.length) { toast({ title: "No HTML files chosen", variant: "destructive" }); return }
     if (!subject.trim()) { toast({ title: "Type the subject name first", variant: "destructive" }); return }
     stopRef.current = false; setRunning(true)
@@ -98,9 +110,9 @@ export default function AdminTop100DocsPage() {
       <div className="space-y-3 rounded-2xl border bg-card p-4">
         <label className="block text-sm font-bold">Subject of these files</label>
         <input value={subject} onChange={(e) => setSubject(e.target.value)} disabled={running} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-        <input ref={fileRef} type="file" accept=".html,.htm,text/html" multiple disabled={running} className="hidden" onChange={(e) => upload(Array.from(e.target.files || []))} />
+        <input ref={fileRef} type="file" accept=".html,.htm,.zip,text/html" multiple disabled={running} className="hidden" onChange={(e) => upload(Array.from(e.target.files || []))} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={running} onClick={() => fileRef.current?.click()} className="rounded-lg gap-2"><Upload className="h-4 w-4" /> Choose HTML files (select all)</Button>
+          <Button disabled={running} onClick={() => fileRef.current?.click()} className="rounded-lg gap-2"><Upload className="h-4 w-4" /> Choose HTML files or a zip</Button>
           {running && <Button variant="outline" onClick={() => { stopRef.current = true }} className="rounded-lg gap-2"><Square className="h-4 w-4" /> Stop</Button>}
           {jobs.length > 0 && <span className="text-sm font-semibold">{done}/{jobs.length} uploaded{failed ? `, ${failed} failed` : ""}</span>}
         </div>
