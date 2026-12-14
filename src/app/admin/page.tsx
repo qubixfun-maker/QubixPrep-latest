@@ -1724,6 +1724,11 @@ export default function AdminDashboard() {
               <BookOpenText className="h-4 w-4" /> Long Answers pages
             </Button>
           </Link>
+          <Link href="/admin/note-docs">
+            <Button variant="outline" className="rounded-xl gap-2 glass border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10">
+              <BookOpenText className="h-4 w-4" /> Rapid Revision Notes pages
+            </Button>
+          </Link>
           <Link href="/admin/top100-docs">
             <Button variant="outline" className="rounded-xl gap-2 glass border-amber-500/30 text-amber-600 hover:bg-amber-500/10">
               <BookOpenText className="h-4 w-4" /> Top 100 sheets
