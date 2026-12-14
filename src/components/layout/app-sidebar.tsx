@@ -65,7 +65,7 @@ export function AppSidebar() {
     { title: "Top 100 Topics", url: "/top-100", icon: Star },
     { title: "University Exams", url: "/university-exams", icon: GraduationCap, also: ["/long-answers", "/spotters"] },
     { title: "Flashcards", url: "/flashcards", icon: Layers },
-    { title: "Drug Classification", url: "/drug-classification", icon: Pill },
+    { title: "Visual Lab", url: "/visual-lab", icon: Microscope, also: ["/drug-classification"] },
     { title: "Physiology Practicals", url: "/physiology-practicals", icon: Activity },
     // Mind Maps are hidden for everyone for now (admins can still open /mindmaps directly)
   ]
