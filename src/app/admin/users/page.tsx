@@ -24,6 +24,7 @@ export default function UsersAdminPage() {
   const [roleFilter, setRoleFilter] = useState("all")
   const [yearFilter, setYearFilter] = useState("all")
   const [planFilter, setPlanFilter] = useState("all")
+  const [sortOrder, setSortOrder] = useState("newest")
 
   const yearOptions = useMemo(() => {
     const set = new Set<string>()
@@ -39,7 +40,7 @@ export default function UsersAdminPage() {
 
   const filtered = useMemo(() => {
     if (!users) return []
-    return users.filter((u: any) => {
+    const list = users.filter((u: any) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false
       if (yearFilter !== "all" && u.currentYear !== yearFilter) return false
       if (planFilter !== "all" && (u.plan || "free") !== planFilter) return false
@@ -53,7 +54,16 @@ export default function UsersAdminPage() {
       }
       return true
     })
-  }, [users, search, roleFilter, yearFilter, planFilter])
+    // Order by signup date. Users with no signup date always go last.
+    const time = (u: any) => { const n = u.createdAt ? new Date(u.createdAt).getTime() : NaN; return isNaN(n) ? null : n }
+    return [...list].sort((a: any, b: any) => {
+      const ta = time(a), tb = time(b)
+      if (ta === null && tb === null) return 0
+      if (ta === null) return 1
+      if (tb === null) return -1
+      return sortOrder === "oldest" ? ta - tb : tb - ta
+    })
+  }, [users, search, roleFilter, yearFilter, planFilter, sortOrder])
 
   function handleExportCSV() {
     const headers = ["Name", "Email", "Mobile", "College", "Year", "Role", "Plan", "Subscription Status", "Notes Packs Purchased", "Referred By", "Signed Up"]
@@ -141,6 +151,13 @@ export default function UsersAdminPage() {
               <SelectItem value="all">All Plans</SelectItem>
               <SelectItem value="free">Free</SelectItem>
               {planOptions.filter(p => p !== "free").map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={sortOrder} onValueChange={setSortOrder}>
+            <SelectTrigger className="w-full md:w-48 glass border-white/10"><SelectValue placeholder="Sort by signup" /></SelectTrigger>
+            <SelectContent className="glass border-white/10">
+              <SelectItem value="newest">Signup: newest first</SelectItem>
+              <SelectItem value="oldest">Signup: oldest first</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
