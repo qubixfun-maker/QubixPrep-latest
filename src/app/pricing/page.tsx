@@ -58,6 +58,24 @@ export default function PricingPage() {
   const { plan, expiresAt } = usePlan()
   const { toast } = useToast()
   const [loading, setLoading] = useState<SkuId | null>(null)
+  const [coupon, setCoupon] = useState("")
+  const [applied, setApplied] = useState("")
+  const [checking, setChecking] = useState(false)
+  const PRICE_RS: Record<SkuId, number> = { basic: 999, pro: 1499, upgrade: 500 }
+
+  async function applyCoupon() {
+    const code = coupon.trim().toUpperCase()
+    if (!code) return
+    setChecking(true)
+    try {
+      const r = await fetch("/api/payments/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, sku: "basic" }) })
+      const d = await r.json()
+      if (d.valid) { setApplied(code); toast({ title: "Coupon applied", description: "₹200 off your order." }) }
+      else { setApplied(""); toast({ variant: "destructive", title: "Invalid coupon", description: d.error || "This coupon code is not valid." }) }
+    } catch {
+      toast({ variant: "destructive", title: "Could not check the coupon", description: "Please try again." })
+    } finally { setChecking(false) }
+  }
 
   const validTill = expiresAt ? new Date(expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null
 
@@ -72,7 +90,7 @@ export default function PricingPage() {
       const res = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sku, idToken }),
+        body: JSON.stringify({ sku, idToken, coupon: applied }),
       })
       const data = await res.json()
       if (!res.ok || !data.orderId) throw new Error(data.error || "Could not start the payment. Please try again.")
@@ -137,6 +155,19 @@ export default function PricingPage() {
         </p>
       </div>
 
+      <div className="max-w-md mx-auto flex gap-2 items-center">
+        <input
+          value={coupon}
+          onChange={(e) => { setCoupon(e.target.value); if (applied) setApplied("") }}
+          placeholder="Have a coupon?"
+          className="flex-1 h-11 rounded-xl bg-white/5 border border-white/10 px-4 text-sm uppercase placeholder:normal-case outline-none focus:border-primary/60"
+        />
+        <Button className="h-11 rounded-xl" variant="secondary" disabled={checking || !coupon.trim()} onClick={applyCoupon}>
+          {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
+        </Button>
+      </div>
+      {applied && <p className="text-center text-sm text-green-400 -mt-8">{applied} applied: ₹200 off at checkout</p>}
+
       <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
         {PLANS.map((p) => {
           const Icon = p.icon
@@ -186,6 +217,9 @@ export default function PricingPage() {
                   {a.sku && loading === a.sku ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   {a.text}
                 </Button>
+                {applied && a.sku && !a.disabled && (
+                  <p className="text-center text-xs text-green-400 mt-3">You pay ₹{(PRICE_RS[a.sku] - 200).toLocaleString("en-IN")} with {applied}</p>
+                )}
                 {isCurrent && validTill && p.id !== "free" && (
                   <p className="text-center text-xs text-muted-foreground mt-3">Valid till {validTill}</p>
                 )}

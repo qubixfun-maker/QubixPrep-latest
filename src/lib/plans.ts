@@ -4,6 +4,18 @@
 export type SkuId = 'basic' | 'pro' | 'upgrade'
 export type Sku = { id: SkuId; plan: 'basic' | 'pro'; amount: number; label: string }
 
+// Coupons. "off" is in paise. The browser only sends the code; the server works out the discount.
+export const COUPONS: Record<string, { off: number }> = {
+  MED200: { off: 20000 },
+}
+
+/** Discount in paise for a code on this item (0 if the code is empty or unknown). Never takes the price below Rs 1. */
+export function couponOff(code: unknown, sku: { amount: number }): number {
+  const c = typeof code === 'string' ? COUPONS[code.trim().toUpperCase()] : undefined
+  if (!c) return 0
+  return Math.max(0, Math.min(c.off, sku.amount - 100))
+}
+
 export const YEAR_MS = 365 * 24 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 

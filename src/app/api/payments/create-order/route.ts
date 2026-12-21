@@ -2,13 +2,14 @@ export const dynamic = "force-dynamic"
 
 import { NextResponse } from 'next/server'
 import Razorpay from 'razorpay'
-import { SKUS, checkCanBuy } from '@/lib/plans'
+import { SKUS, checkCanBuy, couponOff } from '@/lib/plans'
 import { verifyIdToken, readUserPlan } from '@/lib/plan-server'
 
 // The price always comes from our own table in src/lib/plans.ts. The browser only says which item it wants.
 export async function POST(req: Request) {
   try {
-    const { sku: skuId, idToken } = await req.json()
+    const { sku: skuId, idToken, coupon } = await req.json()
+    const couponCode = typeof coupon === 'string' ? coupon.trim().toUpperCase() : ''
     const sku = (SKUS as any)[skuId]
     if (!sku || !idToken) return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
 
@@ -21,13 +22,15 @@ export async function POST(req: Request) {
     if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
       return NextResponse.json({ error: 'Razorpay credentials not configured on server' }, { status: 500 })
     }
+    const off = couponOff(couponCode, sku)
+    if (couponCode && off === 0) return NextResponse.json({ error: 'This coupon code is not valid.' }, { status: 400 })
     const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET })
     const order: any = await (razorpay.orders as any).create({
-      amount: sku.amount,
+      amount: sku.amount - off,
       currency: 'INR',
       receipt: `q_${Date.now()}_${uid.slice(0, 8)}`.slice(0, 40),
       payment_capture: 1,
-      notes: { userId: uid, sku: sku.id },
+      notes: { userId: uid, sku: sku.id, coupon: off > 0 ? couponCode : '' },
     })
     return NextResponse.json({ orderId: order.id, amount: order.amount, currency: order.currency })
   } catch (e: any) {

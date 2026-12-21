@@ -1,7 +1,7 @@
 // Server-only helpers for yearly plan purchases. Never import this from a client component.
 import Razorpay from 'razorpay'
 import { creditPlanReferral } from '@/lib/affiliate-server'
-import { SKUS, computeActivation, type SkuId, type UserPlanInfo } from '@/lib/plans'
+import { SKUS, computeActivation, type SkuId, type UserPlanInfo, couponOff } from '@/lib/plans'
 
 function serviceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
@@ -116,7 +116,8 @@ export async function fulfillOrder(orderId: string, paymentId: string, expectUid
   const uid: string | undefined = order.notes?.userId
   // Orders that are not yearly plans (for example note packs) are left alone; so are mismatches, which must never retry forever.
   if (!sku || !uid) return { plan: '', already: false, skipped: 'Not a plan order.' }
-  if (order.amount !== sku.amount || payment.amount !== sku.amount) return { plan: '', already: false, skipped: 'The amount paid does not match the plan price.' }
+  const expected = sku.amount - couponOff(order.notes?.coupon, sku)
+  if (order.amount !== expected || payment.amount !== expected) return { plan: '', already: false, skipped: 'The amount paid does not match the plan price.' }
   if (expectUid && expectUid !== uid) return { plan: '', already: false, skipped: 'This order belongs to a different account.' }
 
   // Pays the affiliate who referred this student (once, and never for the upgrade). Never blocks the plan itself.
