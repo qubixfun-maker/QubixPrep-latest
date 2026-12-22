@@ -144,7 +144,7 @@ export default function NotesSubjectPage({ params }: { params: Promise<{ subject
       {!entitled && notesList.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f0d88a] bg-[#fff8e0] p-4 text-[#5a3a00]">
           <p className="text-sm font-semibold">
-            {freeCount > 0 ? `${freeCount} sample chapter${freeCount === 1 ? ' is' : 's are'} free. ` : ''}Get Scholar (₹999/year) to read every chapter.
+            {freeCount > 0 ? `${freeCount} sample chapter${freeCount === 1 ? ' is' : 's are'} free. ` : ''}Get Scholar (₹59/month) to read every chapter.
           </p>
           <Link href="/pricing" className="rounded-full bg-[#5a3a00] px-4 py-2 text-xs font-extrabold text-white">See plans</Link>
         </div>

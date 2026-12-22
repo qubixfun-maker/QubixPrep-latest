@@ -10,13 +10,16 @@ export async function POST(req: Request) {
   try {
     const { sku: skuId, idToken, coupon } = await req.json()
     const couponCode = typeof coupon === 'string' ? coupon.trim().toUpperCase() : ''
-    const sku = (SKUS as any)[skuId]
+    let sku = (SKUS as any)[skuId]
     if (!sku || !idToken) return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
 
     let uid: string
     try { uid = await verifyIdToken(idToken) } catch (e: any) { return NextResponse.json({ error: e.message }, { status: 401 }) }
 
-    const problem = checkCanBuy(await readUserPlan(uid), sku, Date.now())
+    if (sku.id === 'basic' || sku.id === 'pro') return NextResponse.json({ error: 'Plans are now monthly. Please use the Pricing page.' }, { status: 400 })
+    const userPlan = await readUserPlan(uid)
+    if (sku.id === 'upgrade' && userPlan.subscriptionId) sku = (SKUS as any).upgrade_monthly
+    const problem = checkCanBuy(userPlan, sku, Date.now())
     if (problem) return NextResponse.json({ error: problem }, { status: 400 })
 
     if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {

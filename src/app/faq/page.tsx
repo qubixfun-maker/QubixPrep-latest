@@ -13,9 +13,9 @@ const CATS: Cat[] = [
     id: "plans", title: "Plans & payments", icon: CreditCard,
     items: [
       { q: "What do I get for free?", a: "The free Explorer plan gives you 5 free notes per subject, all video lectures, 10 QBank questions per subject and a basic dashboard. Top 100 Topics is free for everyone." },
-      { q: "What does the Scholar plan include?", a: "Scholar is ₹999 per year. It unlocks the full notes library, the full QBank for every subject, Custom Test Series, all video lectures and every QuickCards section. The AI Tools (AI Tutor, Summarizer, Quiz Generator, PDF AI Extraction) are not part of this plan." },
+      { q: "What does the Scholar plan include?", a: "Scholar is ₹59 per month. It unlocks the full notes library, the full QBank for every subject, Custom Test Series, all video lectures and every QuickCards section. The AI Tools (AI Tutor, Summarizer, Quiz Generator, PDF AI Extraction) are not part of this plan." },
       { q: "How do I pay?", a: "Go to Pricing and tap Subscribe. Payment runs through Razorpay, and the payment options available to you are shown at checkout." },
-      { q: "Does the plan renew automatically? Can I cancel?", a: "The plan renews yearly through Razorpay. You can cancel any time from your Profile page." },
+      { q: "Does the plan renew automatically? Can I cancel?", a: "The plan renews every month through Razorpay autopay. You can cancel any time from your Profile page and keep access until the month you paid for ends." },
       { q: "I paid but my plan is not active.", a: "First refresh the app and sign out and in once. If the plan still shows Explorer, message us on WhatsApp or email with the email you signed up with and a screenshot of the payment. We will sort it out." },
       { q: "Can I get a refund?", a: "Write to us with your payment details and the reason, and we will look into your case." },
     ],

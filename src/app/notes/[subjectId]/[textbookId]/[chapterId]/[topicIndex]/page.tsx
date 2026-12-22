@@ -80,7 +80,7 @@ export default function NotesTopicDetailPage({ params }: { params: Promise<{ sub
       </div>
 
       {state === 'locked' && (
-        <UpgradeGate type="content" title="These notes are for members" description="Get Scholar (₹999/year) to read every chapter. A few sample chapters in each subject stay free." />
+        <UpgradeGate type="content" title="These notes are for members" description="Get Scholar (₹59/month) to read every chapter. A few sample chapters in each subject stay free." />
       )}
       {state === 'error' && <div className="text-center py-16 text-muted-foreground rounded-2xl glass border-none">Could not load this topic. Check your connection and try again.</div>}
 

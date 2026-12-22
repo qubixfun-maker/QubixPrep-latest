@@ -225,7 +225,7 @@ export function AppSidebar() {
             <b className="mt-1 block text-sm text-[#382316]">Make your next leap</b>
             <p className="my-1 mb-3 text-xs text-[#80674f]">Unlock every note, quiz, case and Jelly session.</p>
             <Link href="/pricing" onClick={closeOnMobile} className="block w-full rounded-xl bg-[#292333] px-3 py-2.5 text-center text-[13px] font-extrabold text-white">
-              Explore Scholar · ₹999/yr
+              Explore Scholar · ₹59/mo
             </Link>
           </div>
         </SidebarFooter>

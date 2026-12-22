@@ -70,7 +70,7 @@ export default function SubjectVideoCurriculumPage({ params }: { params: Promise
         )}
       </div>
 
-      {hasLocked && <UpgradeGate type="content" title="Subscribe to unlock all lectures" description="Scholar (₹999/year) unlocks every video lecture with its notes." />}
+      {hasLocked && <UpgradeGate type="content" title="Subscribe to unlock all lectures" description="Scholar (₹59/month) unlocks every video lecture with its notes." />}
     </div>
   )
 }

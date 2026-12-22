@@ -23,8 +23,8 @@ export function UpgradeGate({ type, title, description }: UpgradeGateProps) {
         </h3>
         <p className="text-muted-foreground max-w-sm">
           {description || (isAI 
-            ? 'This feature is for Clinician members. Clinician is no longer sold; the Scholar plan (₹999/year) unlocks the full library.'
-            : 'Subscribe to Scholar (₹999/year) to unlock the full notes library, all mindmaps, unlimited QBank and QuickCards.'
+            ? 'This feature is for Clinician members. Clinician is no longer sold; the Scholar plan (₹59/month) unlocks the full library.'
+            : 'Subscribe to Scholar (₹59/month) to unlock the full notes library, all mindmaps, unlimited QBank and QuickCards.'
           )}
         </p>
       </div>

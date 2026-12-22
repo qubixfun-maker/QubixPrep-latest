@@ -67,6 +67,14 @@ env:
     availability:
       - BUILD
       - RUNTIME
+  - variable: RAZORPAY_PLAN_BASIC
+    value: "plan_T4BpKr2lHqJuk9"
+    availability:
+      - RUNTIME
+  - variable: RAZORPAY_PLAN_PRO
+    value: "plan_UEv7CFhF91yDMw"
+    availability:
+      - RUNTIME
   - variable: GROQ_API_KEY
     secret: GROQ_API_KEY
     availability:

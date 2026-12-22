@@ -398,7 +398,7 @@ function DashboardInner() {
               <p className="text-xs text-[#d1c9e7]">Full notes, unlimited QBank, Virtual Patient and your Jelly AI companion.</p>
             </div>
             <Link href="/pricing" className="shrink-0 rounded-[13px] bg-[#ffb17e] px-4 py-3 text-sm font-black text-[#4d2c21] sm:ml-auto">
-              Explore Scholar · ₹999/year →
+              Explore Scholar · ₹59/month →
             </Link>
           </section>
         )}

@@ -75,7 +75,7 @@ export default function NotesChapterPage({ params }: { params: Promise<{ subject
 
       {locked && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f0d88a] bg-[#fff8e0] p-4 text-[#5a3a00]">
-          <p className="text-sm font-semibold flex items-center gap-2"><Lock className="h-4 w-4" /> This chapter is for Scholar and Clinician members (₹999/year).</p>
+          <p className="text-sm font-semibold flex items-center gap-2"><Lock className="h-4 w-4" /> This chapter is for Scholar and Clinician members (₹59/month).</p>
           <Link href="/pricing" className="rounded-full bg-[#5a3a00] px-4 py-2 text-xs font-extrabold text-white">See plans</Link>
         </div>
       )}

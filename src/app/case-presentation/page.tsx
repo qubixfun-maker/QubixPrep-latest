@@ -42,7 +42,7 @@ export default function CasePresentationHub() {
         {!allowed && (
           <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/10 p-4 flex items-center gap-3 flex-wrap">
             <Lock className="h-5 w-5 text-accent" />
-            <div className="text-sm flex-1 min-w-[200px]">Case Presentation is available to subscribers. Scholar is ₹999/year.</div>
+            <div className="text-sm flex-1 min-w-[200px]">Case Presentation is available to subscribers. Scholar is ₹59/month.</div>
             <Link href="/pricing"><Button size="sm">View plans</Button></Link>
           </div>
         )}

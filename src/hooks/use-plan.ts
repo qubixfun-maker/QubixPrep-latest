@@ -21,6 +21,7 @@ export function usePlan() {
     isAdmin,
     expiresAt: typeof planExpiresAt === 'number' ? planExpiresAt : null,
     loading,
+    subscriptionId: ((profile as any)?.razorpaySubscriptionId as string | undefined) || null,
     isFree: plan === 'free',
     isBasic: plan === 'basic' || plan === 'pro',
     isPro: plan === 'pro',

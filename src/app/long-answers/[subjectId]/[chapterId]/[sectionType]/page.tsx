@@ -88,7 +88,7 @@ export default function LongAnswersQuestionsPage({ params }: { params: Promise<{
   if (checkingAuth || access.loading || subjectLoading || chapterLoading || sectionLoading) return <div className="h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 text-primary animate-spin" /></div>
   if (access.isLocked(chapterId)) return (
     <div className="max-w-xl mx-auto p-6 pt-12">
-      <UpgradeGate type="content" title="This chapter is for subscribers" description="The first chapter of every subject is free. Subscribe to Scholar (₹999/year) to unlock all long answers." />
+      <UpgradeGate type="content" title="This chapter is for subscribers" description="The first chapter of every subject is free. Subscribe to Scholar (₹59/month) to unlock all long answers." />
     </div>
   )
 

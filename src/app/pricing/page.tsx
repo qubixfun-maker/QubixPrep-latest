@@ -25,8 +25,8 @@ const PLANS = [
     locked: ["Top 100 Topics", "Full libraries", "Jelly AI and AI Tools"],
   },
   {
-    id: "basic", name: "Scholar", price: 999, icon: Crown,
-    color: "text-accent", border: "border-accent/40", badge: "Yearly Plan",
+    id: "basic", name: "Scholar", price: 59, icon: Crown,
+    color: "text-accent", border: "border-accent/40", badge: "Monthly Plan",
     description: "The full content library, no AI",
     features: [
       "Everything in Explorer",
@@ -40,7 +40,7 @@ const PLANS = [
     locked: ["Jelly AI", "AI Tutor and AI Tools", "Virtual Patient"],
   },
   {
-    id: "pro", name: "Clinician", price: 1499, icon: Sparkles,
+    id: "pro", name: "Clinician", price: 99, icon: Sparkles,
     color: "text-primary", border: "border-primary/50", badge: "With AI",
     description: "Everything in Scholar, plus all AI features",
     features: [
@@ -55,29 +55,24 @@ const PLANS = [
 
 export default function PricingPage() {
   const { user } = useUser()
-  const { plan, expiresAt } = usePlan()
+  const { plan, expiresAt, subscriptionId } = usePlan()
   const { toast } = useToast()
   const [loading, setLoading] = useState<SkuId | null>(null)
-  const [coupon, setCoupon] = useState("")
-  const [applied, setApplied] = useState("")
-  const [checking, setChecking] = useState(false)
-  const PRICE_RS: Record<SkuId, number> = { basic: 999, pro: 1499, upgrade: 500 }
-
-  async function applyCoupon() {
-    const code = coupon.trim().toUpperCase()
-    if (!code) return
-    setChecking(true)
-    try {
-      const r = await fetch("/api/payments/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, sku: "basic" }) })
-      const d = await r.json()
-      if (d.valid) { setApplied(code); toast({ title: "Coupon applied", description: "₹200 off your order." }) }
-      else { setApplied(""); toast({ variant: "destructive", title: "Invalid coupon", description: d.error || "This coupon code is not valid." }) }
-    } catch {
-      toast({ variant: "destructive", title: "Could not check the coupon", description: "Please try again." })
-    } finally { setChecking(false) }
-  }
 
   const validTill = expiresAt ? new Date(expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null
+  const upgradePrice = subscriptionId ? 40 : 500
+
+  function openCheckout(options: any, onError: (e: any) => void) {
+    const rzp = new (window as any).Razorpay({
+      key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+      name: "QubixPrep",
+      prefill: { email: user?.email || "" },
+      theme: { color: "#7C3AED" },
+      ...options,
+    })
+    rzp.on?.("payment.failed", onError)
+    rzp.open()
+  }
 
   async function buy(sku: SkuId, label: string) {
     if (!user) {
@@ -85,43 +80,68 @@ export default function PricingPage() {
       return
     }
     setLoading(sku)
+    const activationPending = (resp: any) =>
+      toast({ variant: "destructive", title: "Payment received, activation pending", description: "Your plan should switch on within a minute. If it does not, contact support with your payment ID " + (resp?.razorpay_payment_id || "") })
     try {
       const idToken = await user.getIdToken()
-      const res = await fetch("/api/payments/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sku, idToken, coupon: applied }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.orderId) throw new Error(data.error || "Could not start the payment. Please try again.")
 
-      const rzp = new (window as any).Razorpay({
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-        order_id: data.orderId,
-        amount: data.amount,
-        currency: data.currency,
-        name: "QubixPrep",
-        description: label,
-        handler: async (resp: any) => {
-          try {
-            const token = await user.getIdToken(true)
-            const v = await fetch("/api/payments/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ...resp, idToken: token }),
-            })
-            const vd = await v.json()
-            if (!v.ok) throw new Error(vd.error || "Could not confirm the payment.")
-            toast({ title: "Payment successful!", description: "Your plan is now active." })
-            setTimeout(() => window.location.reload(), 1500)
-          } catch (e: any) {
-            toast({ variant: "destructive", title: "Payment received, activation pending", description: "Your plan should switch on within a minute. If it does not, contact support with your payment ID " + (resp?.razorpay_payment_id || "") })
-          }
-        },
-        prefill: { email: user.email || "" },
-        theme: { color: "#7C3AED" },
-      })
-      rzp.open()
+      if (sku === "upgrade") {
+        // One-time payment for the Scholar to Clinician upgrade.
+        const res = await fetch("/api/payments/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sku, idToken }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.orderId) throw new Error(data.error || "Could not start the payment. Please try again.")
+        openCheckout({
+          order_id: data.orderId,
+          amount: data.amount,
+          currency: data.currency,
+          description: label,
+          handler: async (resp: any) => {
+            try {
+              const token = await user.getIdToken(true)
+              const v = await fetch("/api/payments/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ...resp, idToken: token }),
+              })
+              const vd = await v.json()
+              if (!v.ok) throw new Error(vd.error || "Could not confirm the payment.")
+              toast({ title: "Payment successful!", description: "Your plan is now active." })
+              setTimeout(() => window.location.reload(), 1500)
+            } catch { activationPending(resp) }
+          },
+        }, () => {})
+      } else {
+        // Monthly plans are Razorpay autopay subscriptions.
+        const res = await fetch("/api/payments/create-subscription", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sku, idToken }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.subscriptionId) throw new Error(data.error || "Could not start the subscription. Please try again.")
+        openCheckout({
+          subscription_id: data.subscriptionId,
+          description: label,
+          handler: async (resp: any) => {
+            try {
+              const token = await user.getIdToken(true)
+              const v = await fetch("/api/payments/verify-subscription", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ...resp, idToken: token }),
+              })
+              const vd = await v.json()
+              if (!v.ok) throw new Error(vd.error || "Could not confirm the payment.")
+              toast({ title: "Subscription started!", description: "Your plan is now active." })
+              setTimeout(() => window.location.reload(), 1500)
+            } catch { activationPending(resp) }
+          },
+        }, () => {})
+      }
     } catch (e: any) {
       toast({ variant: "destructive", title: "Payment could not start", description: e.message })
     } finally {
@@ -134,11 +154,11 @@ export default function PricingPage() {
     if (planId === "basic") {
       if (plan === "basic") return { text: "✓ Current Plan", disabled: true }
       if (plan === "pro") return { text: "Included in Clinician", disabled: true }
-      return { text: "Get Scholar for ₹999 / year", disabled: false, sku: "basic", label: "Scholar - 1 year (₹999)" }
+      return { text: "Subscribe to Scholar · ₹59/month", disabled: false, sku: "basic", label: "Scholar - monthly (₹59)" }
     }
     if (plan === "pro") return { text: "✓ Current Plan", disabled: true }
-    if (plan === "basic") return { text: "Upgrade to Clinician for ₹500", disabled: false, sku: "upgrade", label: "Upgrade Scholar to Clinician (₹500)" }
-    return { text: "Get Clinician for ₹1,499 / year", disabled: false, sku: "pro", label: "Clinician - 1 year (₹1,499)" }
+    if (plan === "basic") return { text: "Upgrade to Clinician for ₹" + upgradePrice, disabled: false, sku: "upgrade", label: "Upgrade Scholar to Clinician (₹" + upgradePrice + ")" }
+    return { text: "Subscribe to Clinician · ₹99/month", disabled: false, sku: "pro", label: "Clinician - monthly (₹99)" }
   }
 
   return (
@@ -151,22 +171,9 @@ export default function PricingPage() {
           Choose Your <span className="text-gradient">Learning Path</span>
         </h1>
         <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-          Start free. Pay once for a full year: ₹999 for the full content library, or ₹1,499 to add every AI feature.
+          Start free. Pay monthly: ₹59 for the full content library, or ₹99 to add every AI feature. Cancel any time.
         </p>
       </div>
-
-      <div className="max-w-md mx-auto flex gap-2 items-center">
-        <input
-          value={coupon}
-          onChange={(e) => { setCoupon(e.target.value); if (applied) setApplied("") }}
-          placeholder="Have a coupon?"
-          className="flex-1 h-11 rounded-xl bg-white/5 border border-white/10 px-4 text-sm uppercase placeholder:normal-case outline-none focus:border-primary/60"
-        />
-        <Button className="h-11 rounded-xl" variant="secondary" disabled={checking || !coupon.trim()} onClick={applyCoupon}>
-          {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
-        </Button>
-      </div>
-      {applied && <p className="text-center text-sm text-green-400 -mt-8">{applied} applied: ₹200 off at checkout</p>}
 
       <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
         {PLANS.map((p) => {
@@ -189,7 +196,7 @@ export default function PricingPage() {
                 <p className="text-muted-foreground text-sm">{p.description}</p>
                 <div className="mt-4 flex items-end gap-1">
                   <span className="text-4xl font-bold">₹{p.price.toLocaleString("en-IN")}</span>
-                  {p.price > 0 ? <span className="text-muted-foreground mb-1">/year</span> : <span className="text-muted-foreground mb-1">forever</span>}
+                  {p.price > 0 ? <span className="text-muted-foreground mb-1">/month</span> : <span className="text-muted-foreground mb-1">forever</span>}
                 </div>
               </CardHeader>
 
@@ -217,9 +224,6 @@ export default function PricingPage() {
                   {a.sku && loading === a.sku ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   {a.text}
                 </Button>
-                {applied && a.sku && !a.disabled && (
-                  <p className="text-center text-xs text-green-400 mt-3">You pay ₹{(PRICE_RS[a.sku] - 200).toLocaleString("en-IN")} with {applied}</p>
-                )}
                 {isCurrent && validTill && p.id !== "free" && (
                   <p className="text-center text-xs text-muted-foreground mt-3">Valid till {validTill}</p>
                 )}
@@ -230,7 +234,7 @@ export default function PricingPage() {
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Payments secured by Razorpay · One payment per year, no auto-renewal · Questions? Contact support
+        Payments secured by Razorpay · Renews every month, cancel any time from your Profile · Questions? Contact support
       </p>
     </div>
   )

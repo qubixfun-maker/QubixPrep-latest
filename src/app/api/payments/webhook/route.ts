@@ -2,9 +2,7 @@ export const dynamic = "force-dynamic"
 
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
-import { setUserPlanFromSubscription } from '@/lib/firestore-rest'
-import { fulfillOrder } from '@/lib/plan-server'
-
+import { fulfillOrder, activateSubscription, setSubscriptionStatus } from '@/lib/plan-server'
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,7 +22,7 @@ export async function POST(req: NextRequest) {
     const event = JSON.parse(rawBody)
     console.log('[WEBHOOK] Event received:', event.event)
 
-    // Yearly plans are paid as one-time orders. This is the safety net if the browser closed after paying.
+    // One-time orders (the Scholar to Clinician upgrade). Safety net if the browser closed after paying.
     if (event.event === 'order.paid') {
       const orderId = event.payload?.order?.entity?.id
       const payId = event.payload?.payment?.entity?.id
@@ -35,45 +33,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true })
     }
 
-    const subscriptionEntity = event.payload?.subscription?.entity
-    const paymentEntity = event.payload?.payment?.entity
-    const userId = subscriptionEntity?.notes?.userId
-    const planId = subscriptionEntity?.notes?.planId
+    const sub = event.payload?.subscription?.entity
+    const pay = event.payload?.payment?.entity
+    if (!sub?.id) {
+      console.log('[WEBHOOK] Unhandled event type:', event.event)
+      return NextResponse.json({ success: true })
+    }
 
     switch (event.event) {
       case 'subscription.activated':
-      case 'subscription.charged':
-        if (userId && planId) {
-          await setUserPlanFromSubscription(userId, planId, subscriptionEntity.id, 'active')
-          console.log('[WEBHOOK] Activated plan', planId, 'for user', userId)
-        }
-        if (event.event === 'subscription.charged' && userId && planId) {
-        }
+      case 'subscription.charged': {
+        const done = await activateSubscription(sub.id, undefined, pay?.id)
+        console.log('[WEBHOOK]', event.event, sub.id, done.skipped ? 'skipped: ' + done.skipped : 'plan ' + done.plan)
         break
-
+      }
+      // Access is not cut here: it simply ends at planExpiresAt, the end of the month already paid for.
       case 'subscription.cancelled':
       case 'subscription.completed':
-        if (userId) {
-          await setUserPlanFromSubscription(userId, 'free', subscriptionEntity?.id, 'cancelled')
-          console.log('[WEBHOOK] Cancelled subscription for user', userId)
-        }
-        break
-
-      case 'subscription.pending':
       case 'subscription.halted':
-        if (userId) {
-          await setUserPlanFromSubscription(userId, 'free', subscriptionEntity?.id, 'payment_failed')
-          console.log('[WEBHOOK] Payment failed/halted for user', userId)
-        }
+      case 'subscription.pending':
+      case 'subscription.paused': {
+        const uid = sub.notes?.userId
+        if (uid) await setSubscriptionStatus(uid, sub.id, String(event.event).replace('subscription.', ''))
         break
-
-      case 'subscription.paused':
-        if (userId) {
-          await setUserPlanFromSubscription(userId, 'free', subscriptionEntity?.id, 'paused')
-          console.log('[WEBHOOK] Subscription paused for user', userId)
-        }
-        break
-
+      }
       default:
         console.log('[WEBHOOK] Unhandled event type:', event.event)
     }

@@ -112,7 +112,7 @@ export default function CaseSheetPage() {
     if (!caseDef) return <div className="max-w-xl mx-auto p-10 text-center space-y-4"><p>That case type does not exist.</p><Link href="/case-presentation"><Button>Back to cases</Button></Link></div>
     if (accessLoading) return <div className="flex justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
     if (!user) return <div className="max-w-xl mx-auto p-10 text-center space-y-4"><p>Please sign in to use Case Presentation.</p><Button onClick={() => router.push("/login")}>Sign in</Button></div>
-    if (!allowed) return <div className="max-w-xl mx-auto p-6 pt-12"><UpgradeGate type="content" title="Case Presentation is for subscribers" description="Subscribe to Scholar (₹999/year) to fill in case proformas and generate professional case presentations." /></div>
+    if (!allowed) return <div className="max-w-xl mx-auto p-6 pt-12"><UpgradeGate type="content" title="Case Presentation is for subscribers" description="Subscribe to Scholar (₹59/month) to fill in case proformas and generate professional case presentations." /></div>
     if (initialId && (sheetLoading || (!loadedRef.current && !sheetError))) return <div className="flex justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
     if (initialId && sheetError && !loadedRef.current) return <div className="max-w-xl mx-auto p-10 text-center space-y-4"><p>Could not load this case. Check your connection and try again. Your saved answers are untouched.</p><Button onClick={() => window.location.reload()}>Retry</Button></div>
     if (mode === "present") return <CasePresentation caseDef={caseDef} answers={answers} onBack={() => setMode("edit")} />

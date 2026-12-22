@@ -219,7 +219,7 @@ export default function ProfilePage() {
       const res = await fetch('/api/payments/cancel-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriptionId })
+        body: JSON.stringify({ subscriptionId, idToken: await user.getIdToken() })
       })
       const data = await res.json()
 
@@ -442,7 +442,7 @@ export default function ProfilePage() {
                     {isPro ? 'Clinician' : isBasic ? 'Scholar' : 'Explorer'}
                   </p>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
-                    {isPro ? 'Clinician member' : isBasic ? '₹999/year' : 'Free forever'}
+                    {isPro ? 'Clinician member' : isBasic ? '₹59/month' : 'Free forever'}
                   </p>
                 </div>
                 <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${isPro ? 'bg-primary/20 text-primary' : isBasic ? 'bg-accent/20 text-accent' : 'bg-white/10 text-muted-foreground'}`}>

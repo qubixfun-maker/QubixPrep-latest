@@ -1,7 +1,7 @@
 // Server-only helpers for yearly plan purchases. Never import this from a client component.
 import Razorpay from 'razorpay'
 import { creditPlanReferral } from '@/lib/affiliate-server'
-import { SKUS, computeActivation, type SkuId, type UserPlanInfo, couponOff } from '@/lib/plans'
+import { SKUS, computeActivation, type SkuId, type UserPlanInfo, couponOff, MONTH_MS, SUB_GRACE_MS } from '@/lib/plans'
 
 function serviceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
@@ -60,7 +60,7 @@ export async function readUserPlan(uid: string): Promise<UserPlanInfo> {
   if (!res.ok) throw new Error('Could not read your account. Please try again.')
   const f = (await res.json()).fields || {}
   const exp = f.planExpiresAt?.integerValue ?? f.planExpiresAt?.doubleValue
-  return { plan: f.plan?.stringValue || 'free', role: f.role?.stringValue, planExpiresAt: exp ? Number(exp) : null }
+  return { plan: f.plan?.stringValue || 'free', role: f.role?.stringValue, planExpiresAt: exp ? Number(exp) : null, subscriptionId: f.razorpaySubscriptionId?.stringValue }
 }
 
 /** Marks an order as handled. Returns false if it was already handled (so we never give the plan twice). */
@@ -122,7 +122,7 @@ export async function fulfillOrder(orderId: string, paymentId: string, expectUid
 
   // Pays the affiliate who referred this student (once, and never for the upgrade). Never blocks the plan itself.
   const payCommission = async () => {
-    if (sku.id === 'upgrade') return
+    if (sku.id.startsWith('upgrade')) return
     try { await creditPlanReferral(uid, sku.plan, orderId, paymentId) } catch (e: any) { console.error('[AFFILIATE] credit failed:', e?.message) }
   }
 
@@ -131,10 +131,78 @@ export async function fulfillOrder(orderId: string, paymentId: string, expectUid
     const user = await readUserPlan(uid)
     const act = computeActivation(user, sku, Date.now())
     await writePlan(uid, act.plan, act.planExpiresAt, orderId, paymentId)
+    if (sku.id === 'upgrade_monthly') await switchSubscriptionToPro(uid)
     await payCommission()
     return { plan: act.plan, already: false }
   } catch (e) {
     await releaseOrder(orderId)
     throw e
+  }
+}
+
+// ---- Monthly autopay subscriptions ----
+export function planFromRazorpayPlanId(id?: string): 'basic' | 'pro' | null {
+  if (!id) return null
+  if (id === process.env.RAZORPAY_PLAN_PRO) return 'pro'
+  if (id === process.env.RAZORPAY_PLAN_BASIC) return 'basic'
+  return null
+}
+
+async function patchUser(uid: string, fields: Record<string, any>) {
+  const qs = Object.keys(fields).map((m) => 'updateMask.fieldPaths=' + m).join('&')
+  const res = await fetch(docsBase() + '/users/' + encodeURIComponent(uid) + '?' + qs, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + (await accessToken()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  })
+  if (!res.ok) throw new Error('Could not update your account. Please contact support.')
+}
+
+/** Records what happened to a subscription (cancelled, halted...) without touching the plan: access simply ends at planExpiresAt. */
+export async function setSubscriptionStatus(uid: string, subId: string, status: string) {
+  await patchUser(uid, {
+    razorpaySubscriptionId: { stringValue: subId },
+    subscriptionStatus: { stringValue: status },
+    planUpdatedAt: { integerValue: String(Date.now()) },
+  })
+}
+
+/**
+ * Gives (or extends) access for a Razorpay subscription. Safe to call many times (browser, activated and charged webhooks).
+ * The plan comes from the subscription's own plan id, and access lasts until the end of the paid month plus a small grace.
+ */
+export async function activateSubscription(subId: string, expectUid?: string, paymentId?: string): Promise<{ plan: string; skipped?: string }> {
+  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) throw new Error('Razorpay credentials not configured on server')
+  const rz = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET })
+  const sub: any = await rz.subscriptions.fetch(subId)
+  const uid: string | undefined = sub.notes?.userId
+  if (!uid) return { plan: '', skipped: 'Not one of our subscriptions.' }
+  if (expectUid && expectUid !== uid) return { plan: '', skipped: 'This subscription belongs to a different account.' }
+  const plan = planFromRazorpayPlanId(sub.plan_id)
+  if (!plan) return { plan: '', skipped: 'Unknown plan on this subscription.' }
+  if (sub.status !== 'active' && sub.status !== 'authenticated') return { plan: '', skipped: 'Subscription status is ' + sub.status + '.' }
+  const end = sub.current_end ? Number(sub.current_end) * 1000 : Date.now() + MONTH_MS
+  await patchUser(uid, {
+    plan: { stringValue: plan },
+    planExpiresAt: { integerValue: String(end + SUB_GRACE_MS) },
+    razorpaySubscriptionId: { stringValue: subId },
+    subscriptionStatus: { stringValue: 'active' },
+    planUpdatedAt: { integerValue: String(Date.now()) },
+  })
+  // Pays the referring affiliate once (only while the referral is still pending). Never blocks the plan itself.
+  try { await creditPlanReferral(uid, plan, subId, paymentId || subId) } catch (e: any) { console.error('[AFFILIATE] credit failed:', e?.message) }
+  return { plan }
+}
+
+/** After the Rs 40 upgrade: makes the next monthly charge Clinician (Rs 99). If Razorpay refuses, the student simply stays billed as Scholar. */
+async function switchSubscriptionToPro(uid: string) {
+  try {
+    const res = await fetch(docsBase() + '/users/' + encodeURIComponent(uid), { headers: { Authorization: 'Bearer ' + (await accessToken()) } })
+    const subId = res.ok ? (await res.json()).fields?.razorpaySubscriptionId?.stringValue : undefined
+    if (!subId || !process.env.RAZORPAY_PLAN_PRO || !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return
+    const rz = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET })
+    await (rz.subscriptions as any).update(subId, { plan_id: process.env.RAZORPAY_PLAN_PRO, schedule_change_at: 'cycle_end' })
+  } catch (e: any) {
+    console.error('[UPGRADE] could not switch the subscription to Clinician:', e?.message, e?.error || '')
   }
 }
