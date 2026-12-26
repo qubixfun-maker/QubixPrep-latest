@@ -7,7 +7,7 @@ import { collection, doc } from "firebase/firestore"
 import { useUser, useDoc, useCollection, useFirestore } from "@/firebase"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
-import { ArrowLeft, Loader2, Lock, Upload, Trash2, Eye, EyeOff, Square, FileDown } from "lucide-react"
+import { ArrowLeft, Loader2, Lock, Upload, Trash2, Eye, EyeOff, Square, FileDown, Search } from "lucide-react"
 import { printChapter, printSubject } from "@/lib/notes-pdf"
 
 type Entry = { id: string; title: string; subjectId: string; subjectName: string; part: string; partOrder: number; order: number; label: string; qCount: number; status: string; sizeBytes: number }
@@ -58,6 +58,7 @@ export default function AdminNoteDocsPage() {
   const stopRef = useRef(false)
   const [pdfBusy, setPdfBusy] = useState<string | null>(null)
   const [pdfMsg, setPdfMsg] = useState("")
+  const [q, setQ] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
 
   const call = useCallback(async (body: any) => {
@@ -139,7 +140,11 @@ export default function AdminNoteDocsPage() {
   const done = jobs.filter((j) => j.state === "done").length
   const failed = jobs.filter((j) => j.state === "failed").length
   const bySubject = new Map<string, Entry[]>()
-  ;(entries || []).forEach((e) => bySubject.set(e.subjectName, [...(bySubject.get(e.subjectName) || []), e]))
+  const fullBySubject = new Map<string, Entry[]>()
+  ;(entries || []).forEach((e) => fullBySubject.set(e.subjectName, [...(fullBySubject.get(e.subjectName) || []), e]))
+  const needle = q.trim().toLowerCase()
+  const shown = (entries || []).filter((e) => !needle || [e.title, e.subjectName, e.part, e.label, e.label ? "ch " + e.label : ""].join(" ").toLowerCase().includes(needle))
+  shown.forEach((e) => bySubject.set(e.subjectName, [...(bySubject.get(e.subjectName) || []), e]))
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
@@ -176,14 +181,28 @@ export default function AdminNoteDocsPage() {
 
       <div className="space-y-4">
         <h2 className="text-sm font-black uppercase tracking-widest text-primary">Uploaded chapters {entries ? `(${entries.length})` : ""}</h2>
-        <p className="text-xs text-muted-foreground">PDF: tap the download icon on a chapter, or “All as one PDF” for a whole subject. A print window opens; choose <b>Save as PDF</b> as the destination.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chapters, subjects or parts…" className="w-full rounded-lg border bg-background py-2 pl-9 pr-3 text-sm" />
+          </div>
+          {needle && <span className="text-xs text-muted-foreground">{shown.length} of {entries?.length || 0} chapters</span>}
+          {needle && shown.length > 0 && (
+            <Button size="sm" variant="outline" className="gap-1" disabled={!!pdfBusy} onClick={() => pdfSubject("Search results - " + q.trim(), shown)}>
+              {pdfBusy?.startsWith("subject:Search results") ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3 w-3" />}
+              {pdfBusy?.startsWith("subject:Search results") && pdfMsg ? pdfMsg : "Download " + shown.length + " results as one PDF"}
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">PDF: tap the download icon on a chapter, or “Complete notes PDF” for a whole subject. A print window opens; choose <b>Save as PDF</b> as the destination.</p>
         {entries === null && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
         {entries?.length === 0 && <p className="text-sm text-muted-foreground">Nothing uploaded yet. Every subject shows the old notes.</p>}
+        {needle && entries && entries.length > 0 && shown.length === 0 && <p className="text-sm text-muted-foreground">No chapters match your search.</p>}
         {Array.from(bySubject.entries()).map(([name, list]) => (
           <div key={name} className="space-y-2">
             <div className="flex items-center gap-3">
               <h3 className="flex-1 font-bold">{name} <span className="text-xs font-normal text-muted-foreground">· {list.length} chapters</span></h3>
-              <Button size="sm" variant="outline" className="gap-1" disabled={!!pdfBusy} onClick={() => pdfSubject(name, list)}>{pdfBusy === "subject:" + name ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3 w-3" />}{pdfBusy === "subject:" + name && pdfMsg ? pdfMsg : "All as one PDF"}</Button>
+              <Button size="sm" variant="outline" className="gap-1" disabled={!!pdfBusy} onClick={() => pdfSubject(name, fullBySubject.get(name) || list)}>{pdfBusy === "subject:" + name ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3 w-3" />}{pdfBusy === "subject:" + name && pdfMsg ? pdfMsg : "Complete notes PDF"}</Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeSubject(name, list)}>Remove all</Button>
             </div>
             {list.map((e) => (
