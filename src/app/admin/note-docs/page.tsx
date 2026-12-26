@@ -7,7 +7,8 @@ import { collection, doc } from "firebase/firestore"
 import { useUser, useDoc, useCollection, useFirestore } from "@/firebase"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
-import { ArrowLeft, Loader2, Lock, Upload, Trash2, Eye, EyeOff, Square } from "lucide-react"
+import { ArrowLeft, Loader2, Lock, Upload, Trash2, Eye, EyeOff, Square, FileDown } from "lucide-react"
+import { printChapter, printSubject } from "@/lib/notes-pdf"
 
 type Entry = { id: string; title: string; subjectId: string; subjectName: string; part: string; partOrder: number; order: number; label: string; qCount: number; status: string; sizeBytes: number }
 type Job = { name: string; state: "waiting" | "uploading" | "done" | "failed"; msg?: string }
@@ -55,6 +56,8 @@ export default function AdminNoteDocsPage() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [running, setRunning] = useState(false)
   const stopRef = useRef(false)
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null)
+  const [pdfMsg, setPdfMsg] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
 
   const call = useCallback(async (body: any) => {
@@ -98,6 +101,21 @@ export default function AdminNoteDocsPage() {
     if (fileRef.current) fileRef.current.value = ""
     await load()
     toast({ title: "Upload finished" })
+  }
+
+  const pdfOne = async (e: Entry) => {
+    if (!user || pdfBusy) return
+    setPdfBusy(e.id)
+    try { await printChapter(user, e) }
+    catch (x: any) { toast({ title: "Could not make the PDF", description: x?.message, variant: "destructive" }) }
+    finally { setPdfBusy(null) }
+  }
+  const pdfSubject = async (name: string, list: Entry[]) => {
+    if (!user || pdfBusy) return
+    setPdfBusy("subject:" + name)
+    try { await printSubject(user, name, list, (d, t) => setPdfMsg(d < t ? `Preparing ${d + 1} of ${t}…` : "")) }
+    catch (x: any) { toast({ title: "Could not make the PDF", description: x?.message, variant: "destructive" }) }
+    finally { setPdfBusy(null); setPdfMsg("") }
   }
 
   const toggle = async (e: Entry) => {
@@ -158,12 +176,14 @@ export default function AdminNoteDocsPage() {
 
       <div className="space-y-4">
         <h2 className="text-sm font-black uppercase tracking-widest text-primary">Uploaded chapters {entries ? `(${entries.length})` : ""}</h2>
+        <p className="text-xs text-muted-foreground">PDF: tap the download icon on a chapter, or “All as one PDF” for a whole subject. A print window opens; choose <b>Save as PDF</b> as the destination.</p>
         {entries === null && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
         {entries?.length === 0 && <p className="text-sm text-muted-foreground">Nothing uploaded yet. Every subject shows the old notes.</p>}
         {Array.from(bySubject.entries()).map(([name, list]) => (
           <div key={name} className="space-y-2">
             <div className="flex items-center gap-3">
               <h3 className="flex-1 font-bold">{name} <span className="text-xs font-normal text-muted-foreground">· {list.length} chapters</span></h3>
+              <Button size="sm" variant="outline" className="gap-1" disabled={!!pdfBusy} onClick={() => pdfSubject(name, list)}>{pdfBusy === "subject:" + name ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileDown className="h-3 w-3" />}{pdfBusy === "subject:" + name && pdfMsg ? pdfMsg : "All as one PDF"}</Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeSubject(name, list)}>Remove all</Button>
             </div>
             {list.map((e) => (
@@ -172,6 +192,7 @@ export default function AdminNoteDocsPage() {
                 <span className={`min-w-0 flex-1 truncate ${e.status === "published" ? "" : "text-muted-foreground line-through"}`}>{e.title}</span>
                 <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{e.part}</span>
                 <Link href={`/notes/sheet/${e.id}`} className="shrink-0 text-xs font-bold text-primary">Open</Link>
+                <Button size="icon" variant="ghost" className="h-8 w-8" disabled={!!pdfBusy} onClick={() => pdfOne(e)} aria-label="Download as PDF">{pdfBusy === e.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}</Button>
                 <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => toggle(e)} aria-label={e.status === "published" ? "Hide from students" : "Show to students"}>{e.status === "published" ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</Button>
                 <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => remove(e)} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button>
               </div>
